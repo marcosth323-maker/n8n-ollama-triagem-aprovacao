@@ -1,0 +1,284 @@
+{
+  "name": "Semana 6 - Roteamento e aprovação",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "n01",
+      "name": "Ao clicar em 'Executar fluxo de trabalho'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "a0", "name": "mensagem", "value": "Não funciona, preciso resolver logo.", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "n02",
+      "name": "Mensagem de teste",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Classifique a mensagem em JSON com os campos categoria (Pedido, Problema ou Dúvida), prioridade (alta, média ou baixa) e resumo (uma frase). Cobrança errada é Problema. Mensagem: {{ $json.mensagem }}",
+        "hasOutputParser": true
+      },
+      "id": "n03",
+      "name": "Classificar",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [500, 300],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "model": "llama3.1:8b",
+        "options": {}
+      },
+      "id": "n04",
+      "name": "Modelo de bate-papo Ollama",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [500, 520],
+      "credentials": {
+        "ollamaApi": { "id": "DWCg2SoohqDTM7M0", "name": "Conta Ollama" }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "fromJson",
+        "jsonSchemaExample": "{\n  \"categoria\": \"Problema\",\n  \"prioridade\": \"alta\",\n  \"resumo\": \"Cliente relata cobrança diferente do combinado.\"\n}"
+      },
+      "id": "n05",
+      "name": "Analisador de Saída Estruturada",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [500, 740]
+    },
+    {
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "values": [
+            {
+              "outputKey": "Pedido",
+              "renameOutput": true,
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+                "conditions": [
+                  { "leftValue": "={{ ($json.output ?? $json).categoria }}", "rightValue": "Pedido", "operator": { "type": "string", "operation": "equals" } }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "Problema",
+              "renameOutput": true,
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+                "conditions": [
+                  { "leftValue": "={{ ($json.output ?? $json).categoria }}", "rightValue": "Problema", "operator": { "type": "string", "operation": "equals" } }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "Dúvida",
+              "renameOutput": true,
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+                "conditions": [
+                  { "leftValue": "={{ ($json.output ?? $json).categoria }}", "rightValue": "Dúvida", "operator": { "type": "string", "operation": "equals" } }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "n06",
+      "name": "Por categoria",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [750, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "f1", "name": "fila", "value": "Pedido", "type": "string" },
+            { "id": "f2", "name": "status", "value": "aguardando aprovação", "type": "string" },
+            { "id": "f3", "name": "categoria", "value": "={{ ($json.output ?? $json).categoria }}", "type": "string" },
+            { "id": "f4", "name": "prioridade", "value": "={{ ($json.output ?? $json).prioridade }}", "type": "string" },
+            { "id": "f5", "name": "resumo", "value": "={{ ($json.output ?? $json).resumo }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "n07",
+      "name": "Fila Pedido",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1000, 120]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "p1", "name": "fila", "value": "Problema", "type": "string" },
+            { "id": "p2", "name": "status", "value": "aguardando aprovação", "type": "string" },
+            { "id": "p3", "name": "categoria", "value": "={{ ($json.output ?? $json).categoria }}", "type": "string" },
+            { "id": "p4", "name": "prioridade", "value": "={{ ($json.output ?? $json).prioridade }}", "type": "string" },
+            { "id": "p5", "name": "resumo", "value": "={{ ($json.output ?? $json).resumo }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "n08",
+      "name": "Fila Problema",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1000, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "d1", "name": "fila", "value": "Dúvida", "type": "string" },
+            { "id": "d2", "name": "status", "value": "aguardando aprovação", "type": "string" },
+            { "id": "d3", "name": "categoria", "value": "={{ ($json.output ?? $json).categoria }}", "type": "string" },
+            { "id": "d4", "name": "prioridade", "value": "={{ ($json.output ?? $json).prioridade }}", "type": "string" },
+            { "id": "d5", "name": "resumo", "value": "={{ ($json.output ?? $json).resumo }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "n09",
+      "name": "Fila Dúvida",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1000, 480]
+    },
+    {
+      "parameters": {
+        "resume": "form",
+        "formTitle": "Aprovação da classificação",
+        "formDescription": "Confira a categoria e a prioridade antes de aprovar.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Aprovar envio?",
+              "fieldType": "dropdown",
+              "fieldOptions": { "values": [ { "option": "Sim" }, { "option": "Não" } ] },
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "n10",
+      "name": "Aguardar aprovação humana",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1250, 300],
+      "webhookId": "7f1c2a6e-4b8d-4e7a-9c3f-2d5e8b1a0c61"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            { "id": "c1", "leftValue": "={{ $json['Aprovar envio?'] }}", "rightValue": "Sim", "operator": { "type": "string", "operation": "equals" } }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "n11",
+      "name": "Aprovado?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1500, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "g1", "name": "status", "value": "aprovado pela pessoa revisora", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "n12",
+      "name": "Marcar como aprovado",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1750, 200]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "h1", "name": "status", "value": "recusado, não enviado", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "n13",
+      "name": "Marcar como recusado",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1750, 420]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "r1", "name": "registro", "value": "={{ $now.toISO() }}", "type": "string" },
+            { "id": "r2", "name": "categoria", "value": "={{ $json.categoria }}", "type": "string" },
+            { "id": "r3", "name": "status", "value": "={{ $json.status }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "n14",
+      "name": "Registro",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [2000, 300]
+    }
+  ],
+  "connections": {
+    "Ao clicar em 'Executar fluxo de trabalho'": { "main": [[ { "node": "Mensagem de teste", "type": "main", "index": 0 } ]] },
+    "Mensagem de teste": { "main": [[ { "node": "Classificar", "type": "main", "index": 0 } ]] },
+    "Modelo de bate-papo Ollama": { "ai_languageModel": [[ { "node": "Classificar", "type": "ai_languageModel", "index": 0 } ]] },
+    "Analisador de Saída Estruturada": { "ai_outputParser": [[ { "node": "Classificar", "type": "ai_outputParser", "index": 0 } ]] },
+    "Classificar": { "main": [[ { "node": "Por categoria", "type": "main", "index": 0 } ]] },
+    "Por categoria": { "main": [
+      [ { "node": "Fila Pedido", "type": "main", "index": 0 } ],
+      [ { "node": "Fila Problema", "type": "main", "index": 0 } ],
+      [ { "node": "Fila Dúvida", "type": "main", "index": 0 } ]
+    ] },
+    "Fila Pedido": { "main": [[ { "node": "Aguardar aprovação humana", "type": "main", "index": 0 } ]] },
+    "Fila Problema": { "main": [[ { "node": "Aguardar aprovação humana", "type": "main", "index": 0 } ]] },
+    "Fila Dúvida": { "main": [[ { "node": "Aguardar aprovação humana", "type": "main", "index": 0 } ]] },
+    "Aguardar aprovação humana": { "main": [[ { "node": "Aprovado?", "type": "main", "index": 0 } ]] },
+    "Aprovado?": { "main": [
+      [ { "node": "Marcar como aprovado", "type": "main", "index": 0 } ],
+      [ { "node": "Marcar como recusado", "type": "main", "index": 0 } ]
+    ] },
+    "Marcar como aprovado": { "main": [[ { "node": "Registro", "type": "main", "index": 0 } ]] },
+    "Marcar como recusado": { "main": [[ { "node": "Registro", "type": "main", "index": 0 } ]] }
+  },
+  "settings": { "executionOrder": "v1" }
+}
